@@ -1,0 +1,102 @@
+version: '3.8'
+
+services:
+  epss-api-connector:
+    # Use published image from GHCR
+    image: ghcr.io/mchughcyber/opencti-epss-api-connector:main
+    
+    # Uncomment for local development builds
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    
+    container_name: opencti-epss-api-connector
+    pull_policy: always  # Always pull latest image
+    restart: unless-stopped
+    # Resource limits to prevent host exhaustion
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    environment:
+      # =============================================================================
+      # REQUIRED: OpenCTI Platform Configuration
+      # =============================================================================
+      - OPENCTI_URL=${OPENCTI_URL:-http://opencti_opencti_1:8080}
+      - OPENCTI_TOKEN=${OPENCTI_TOKEN}
+      - CONNECTOR_ID=a1b2c3d4-e5f6-7890-abcd-ef1234567890
+      - CONNECTOR_NAME=EPSS API Import
+      - CONNECTOR_SCOPE=vulnerability
+      
+      # =============================================================================
+      # REQUIRED: Connector Runtime Configuration
+      # =============================================================================
+      - CONNECTOR_DURATION_PERIOD=PT24H
+      - CONNECTOR_CONFIDENCE_LEVEL=70
+      - CONNECTOR_LOG_LEVEL=info
+      
+      # =============================================================================
+      # EPSS Connector Specific Configuration
+      # =============================================================================
+      - EPSS_UPDATE_INTERVAL=PT24H
+      - EPSS_BATCH_SIZE=100
+      - EPSS_API_TIMEOUT=60
+      - EPSS_CACHE_DIR=/tmp/epss-cache
+      - EPSS_CACHE_CLEANUP_DAYS=7
+      - EPSS_CSV_URL=https://epss.empiricalsecurity.com/epss_scores-{date}.csv.gz
+      - EPSS_API_URL=https://api.first.org/data/v1/epss
+      
+      # =============================================================================
+      # OPTIONAL: STIX Object Creation
+      # =============================================================================
+      - MARKING_TLP=TLP:CLEAR
+      
+      # =============================================================================
+      # OPTIONAL: HTTP and Performance Configuration
+      # =============================================================================
+      - HTTP_TIMEOUT_SECONDS=60
+      - MAX_RETRIES=3
+      - RETRY_DELAY_SECONDS=30
+      - HTTP_ETAG_CACHE=true
+      
+      # =============================================================================
+      # Resource Management Configuration
+      # =============================================================================
+      - ENABLE_MEMORY_CLEANUP=true
+      
+      # =============================================================================
+      # OPTIONAL: Development and Debugging
+      # =============================================================================
+      - DEBUG=false
+      - DRY_RUN=false
+      - LOG_FILE=/opt/opencti-connector/connector.log
+    volumes:
+      # Mount EPSS cache directory for persistence
+      - epss-cache:/tmp/epss-cache
+      # Mount log directory for debugging (optional)
+      # - ./logs:/opt/opencti-connector/logs
+    user: "1000:1000"  # Run as non-root user
+    networks:
+      - opencti_default
+    # depends_on:
+      # - opencti_opencti_1  # External dependency
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "python3 main.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # OpenCTI Platform is already running in the main stack
+
+volumes:
+  epss-cache:
+    driver: local
+
+networks:
+  opencti_default:
+    external: true

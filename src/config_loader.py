@@ -1,0 +1,162 @@
+import os
+from pathlib import Path
+from datetime import datetime, timedelta
+
+import yaml
+from pycti import get_config_variable
+
+
+class ConfigConnector:
+    def __init__(self):
+        """
+        Initialize the EPSS API connector with necessary configurations
+        """
+        # Load configuration file
+        self.load = self._load_config()
+        self._initialize_configurations()
+
+    @staticmethod
+    def _load_config() -> dict:
+        """
+        Load the configuration from the YAML file
+        :return: Configuration dictionary
+        """
+        config_file_path = Path(__file__).parents[1].joinpath("config.yml")
+        config = (
+            yaml.load(open(config_file_path), Loader=yaml.FullLoader)
+            if os.path.isfile(config_file_path)
+            else {}
+        )
+        return config
+
+    def _initialize_configurations(self) -> None:
+        """
+        Connector configuration variables
+        :return: None
+        """
+        # OpenCTI configurations
+        self.duration_period = get_config_variable(
+            "CONNECTOR_DURATION_PERIOD",
+            ["connector", "duration_period"],
+            self.load,
+            default="PT24H"  # Default 24 hours
+        )
+
+        # EPSS connector specific configurations
+        self.epss_update_interval = get_config_variable(
+            "EPSS_UPDATE_INTERVAL",
+            ["epss_connector", "epss_update_interval"],
+            self.load,
+            default="PT24H"
+        )
+
+        self.epss_batch_size = get_config_variable(
+            "EPSS_BATCH_SIZE",
+            ["epss_connector", "epss_batch_size"],
+            self.load,
+            default=100
+        )
+
+        self.epss_api_timeout = get_config_variable(
+            "EPSS_API_TIMEOUT",
+            ["epss_connector", "epss_api_timeout"],
+            self.load,
+            default=60
+        )
+
+        self.epss_cache_dir = get_config_variable(
+            "EPSS_CACHE_DIR",
+            ["epss_connector", "epss_cache_dir"],
+            self.load,
+            default="/tmp/epss-cache"
+        )
+
+        self.epss_cache_cleanup_days = get_config_variable(
+            "EPSS_CACHE_CLEANUP_DAYS",
+            ["epss_connector", "epss_cache_cleanup_days"],
+            self.load,
+            default=7
+        )
+
+        self.epss_csv_url = get_config_variable(
+            "EPSS_CSV_URL",
+            ["epss_connector", "epss_csv_url"],
+            self.load,
+            default="https://epss.empiricalsecurity.com/epss_scores-{date}.csv.gz"
+        )
+
+        self.epss_api_url = get_config_variable(
+            "EPSS_API_URL",
+            ["epss_connector", "epss_api_url"],
+            self.load,
+            default="https://api.first.org/data/v1/epss"
+        )
+
+        # TLP marking
+        self.tlp_level = get_config_variable(
+            "MARKING_TLP",
+            ["epss_connector", "marking_tlp"],
+            self.load,
+            default="clear"
+        )
+
+        # HTTP configurations
+        self.http_timeout_seconds = get_config_variable(
+            "HTTP_TIMEOUT_SECONDS",
+            ["epss_connector", "http_timeout_seconds"],
+            self.load,
+            default=60
+        )
+
+        self.max_retries = get_config_variable(
+            "MAX_RETRIES",
+            ["epss_connector", "max_retries"],
+            self.load,
+            default=3
+        )
+
+        self.retry_delay_seconds = get_config_variable(
+            "RETRY_DELAY_SECONDS",
+            ["epss_connector", "retry_delay_seconds"],
+            self.load,
+            default=30
+        )
+
+        # ETag caching
+        self.http_etag_cache = get_config_variable(
+            "HTTP_ETAG_CACHE",
+            ["epss_connector", "http_etag_cache"],
+            self.load,
+            default=True
+        )
+
+        # Confidence level
+        self.confidence_level = get_config_variable(
+            "CONNECTOR_CONFIDENCE_LEVEL",
+            ["epss_connector", "confidence_level"],
+            self.load,
+            default=70
+        )
+
+        # Performance configurations
+        self.enable_memory_cleanup = get_config_variable(
+            "ENABLE_MEMORY_CLEANUP",
+            ["epss_connector", "enable_memory_cleanup"],
+            self.load,
+            default=True
+        )
+
+        # Debugging configurations
+        self.debug = get_config_variable(
+            "DEBUG",
+            ["epss_connector", "debug"],
+            self.load,
+            default=False
+        )
+
+        self.dry_run = get_config_variable(
+            "DRY_RUN",
+            ["epss_connector", "dry_run"],
+            self.load,
+            default=False
+        )

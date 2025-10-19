@@ -1,0 +1,169 @@
+# EPSS API Import Connector Configuration Schema
+
+# Standard OpenCTI connector environment variables
+OPENCTI_URL:
+  type: string
+  description: "OpenCTI platform URL (use http://localhost:8080 for development)"
+  required: true
+  example: "http://localhost:8080"
+
+OPENCTI_TOKEN:
+  type: string
+  description: "OpenCTI API token"
+  required: true
+  example: "your-admin-token-here"
+
+CONNECTOR_ID:
+  type: string
+  description: "Unique connector identifier (UUID)"
+  required: true
+  example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+CONNECTOR_TYPE:
+  type: string
+  description: "Connector type"
+  required: true
+  default: "EXTERNAL_IMPORT"
+  example: "EXTERNAL_IMPORT"
+
+CONNECTOR_NAME:
+  type: string
+  description: "Human-readable connector name"
+  required: true
+  default: "EPSS API Import"
+  example: "EPSS API Import"
+
+CONNECTOR_SCOPE:
+  type: string
+  description: "Comma-separated list of STIX object types this connector handles"
+  required: true
+  default: "vulnerability"
+  example: "vulnerability"
+
+CONNECTOR_CONFIDENCE_LEVEL:
+  type: integer
+  description: "Default confidence level for created objects"
+  required: false
+  default: 70
+  minimum: 0
+  maximum: 100
+
+CONNECTOR_LOG_LEVEL:
+  type: string
+  description: "Logging level for the connector"
+  required: false
+  default: "info"
+  enum: ["debug", "info", "warn", "error"]
+
+# EPSS connector specific configuration
+EPSS_UPDATE_INTERVAL:
+  type: string
+  description: "Update interval for EPSS data refresh (ISO 8601 duration)"
+  required: false
+  default: "PT24H"
+  example: "PT24H"
+
+EPSS_BATCH_SIZE:
+  type: integer
+  description: "Number of vulnerabilities to update per batch"
+  required: false
+  default: 100
+  minimum: 10
+  maximum: 1000
+
+EPSS_API_TIMEOUT:
+  type: integer
+  description: "HTTP timeout for API requests (seconds)"
+  required: false
+  default: 60
+  minimum: 10
+  maximum: 300
+
+EPSS_CACHE_DIR:
+  type: string
+  description: "Directory to cache downloaded EPSS CSV files"
+  required: false
+  default: "/tmp/epss-cache"
+  example: "/tmp/epss-cache"
+
+EPSS_CACHE_CLEANUP_DAYS:
+  type: integer
+  description: "Days to keep cached files before cleanup"
+  required: false
+  default: 7
+  minimum: 1
+  maximum: 30
+
+EPSS_CSV_URL:
+  type: string
+  description: "Base URL for EPSS CSV downloads"
+  required: false
+  default: "https://epss.empiricalsecurity.com/epss_scores-{date}.csv.gz"
+  example: "https://epss.empiricalsecurity.com/epss_scores-{date}.csv.gz"
+
+EPSS_API_URL:
+  type: string
+  description: "FIRST.org EPSS API base URL"
+  required: false
+  default: "https://api.first.org/data/v1/epss"
+  example: "https://api.first.org/data/v1/epss"
+
+# Common configuration
+MARKING_TLP:
+  type: string
+  description: "TLP marking for created objects"
+  required: false
+  default: "TLP:CLEAR"
+  enum: ["TLP:WHITE", "TLP:GREEN", "TLP:AMBER", "TLP:RED"]
+
+# HTTP and retry configuration
+HTTP_TIMEOUT_SECONDS:
+  type: integer
+  description: "HTTP request timeout in seconds"
+  required: false
+  default: 60
+  minimum: 10
+  maximum: 300
+
+MAX_RETRIES:
+  type: integer
+  description: "Maximum number of retries for failed requests"
+  required: false
+  default: 3
+  minimum: 1
+  maximum: 10
+
+RETRY_DELAY_SECONDS:
+  type: integer
+  description: "Delay between retries in seconds"
+  required: false
+  default: 30
+  minimum: 5
+  maximum: 300
+
+# ETag caching
+HTTP_ETAG_CACHE:
+  type: boolean
+  description: "Enable ETag caching to avoid re-downloading unchanged files"
+  required: false
+  default: true
+
+# Performance configuration
+ENABLE_MEMORY_CLEANUP:
+  type: boolean
+  description: "Enable memory cleanup between batches"
+  required: false
+  default: true
+
+# Debugging configuration
+DEBUG:
+  type: boolean
+  description: "Enable debug mode with additional logging"
+  required: false
+  default: false
+
+DRY_RUN:
+  type: boolean
+  description: "Enable dry run mode (no actual updates)"
+  required: false
+  default: false
