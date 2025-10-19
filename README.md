@@ -15,6 +15,36 @@ The EPSS API connector is a standalone Python process that fetches Exploit Predi
 - **Docker Ready**: Containerized deployment with health checks
 - **Resource Efficient**: Minimal memory footprint with streaming CSV parsing
 
+## Import Modes
+
+The connector supports two operational modes:
+
+### Update-Only Mode (Default)
+- Updates existing Vulnerability entities with EPSS scores
+- Does not create new vulnerabilities
+- Suitable for environments with existing vulnerability data
+- Configured with `EPSS_IMPORT_MODE=update-only`
+
+### Create-and-Update Mode
+- Creates new Vulnerability entities for CVEs not in OpenCTI
+- Updates all existing vulnerabilities with EPSS scores
+- Enables comprehensive vulnerability database management
+- Configured with `EPSS_IMPORT_MODE=create-and-update`
+
+#### CVE Filtering Options
+When using create-and-update mode, you can filter which CVEs to create based on:
+- **EPSS Score Threshold**: `EPSS_CVE_FILTER_MIN_SCORE` (0.0-1.0)
+- **Percentile Threshold**: `EPSS_CVE_FILTER_MIN_PERCENTILE` (0.0-1.0)
+- **Batch Size**: `EPSS_CREATE_BATCH_SIZE` (10-200)
+
+Example: Only create vulnerabilities for CVEs with EPSS score ≥ 0.1 and percentile ≥ 0.1:
+```yaml
+EPSS_IMPORT_MODE: "create-and-update"
+EPSS_CVE_FILTER_MIN_SCORE: 0.1
+EPSS_CVE_FILTER_MIN_PERCENTILE: 0.1
+EPSS_CREATE_BATCH_SIZE: 50
+```
+
 ## Requirements
 
 - OpenCTI Platform version 5.12.0 or higher
