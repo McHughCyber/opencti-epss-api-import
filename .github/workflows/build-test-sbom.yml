@@ -1,0 +1,277 @@
+name: Build, Test, and Security Pipeline
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write  # Required for attestation
+  attestations: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/mchughcyber/opencti-epss-api-import
+
+jobs:
+  build-and-sbom:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write  # Required for attestation
+      attestations: write
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    # Generate SBOM for Python application
+    - name: Generate Python Application SBOM
+      uses: anchore/sbom-action@v0
+      with:
+        path: './'
+        format: 'spdx-json'
+        output-file: 'python-sbom.spdx.json'
+
+    # Generate SBOM for Python dependencies
+    - name: Generate Python Dependencies SBOM
+      uses: anchore/sbom-action@v0
+      with:
+        path: './'
+        format: 'cyclonedx-json'
+        output-file: 'dependencies-sbom.cyclonedx.json'
+
+    # Set up Docker build environment
+    - name: Set up QEMU for multi-platform builds
+      uses: docker/setup-qemu-action@v3
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Log in to GitHub Container Registry
+      if: github.event_name != 'pull_request'
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.IMAGE_NAME }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=semver,pattern={{major}}
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+
+    - name: Build and push
+      id: build
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        platforms: linux/amd64,linux/arm64
+        push: ${{ github.event_name != 'pull_request' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        provenance: mode=max
+        sbom: true
+
+    # Note: Container SBOM and provenance attestations are now handled natively by docker/build-push-action
+    # with provenance: mode=max and sbom: true settings above
+
+    # Validate SBOM completeness
+    - name: Validate SBOM completeness
+      run: |
+        echo "Validating Python SBOM..."
+        python3 -c "
+        import json
+        import sys
+        
+        try:
+            with open('python-sbom.spdx.json') as f:
+                sbom = json.load(f)
+            
+            required_packages = ['pycti', 'requests', 'pydantic', 'stix2', 'tenacity', 'validators']
+            found_packages = [pkg.get('name', '') for pkg in sbom.get('packages', [])]
+            
+            missing = set(required_packages) - set(found_packages)
+            if missing:
+                print(f'Warning: Missing packages in SBOM: {missing}')
+                # Don't fail the build, just warn
+            else:
+                print('✓ Python SBOM validation passed - all required packages found')
+                
+            print(f'Total packages found in SBOM: {len(sbom.get(\"packages\", []))}')
+            
+        except Exception as e:
+            print(f'Error validating SBOM: {e}')
+            sys.exit(1)
+        "
+
+    # Attest all SBOMs
+    - name: Attest Python Application SBOM
+      uses: actions/attest-sbom@v3
+      with:
+        subject-path: './'
+        sbom-path: 'python-sbom.spdx.json'
+
+    # Container SBOM attestation is handled natively by docker/build-push-action
+
+    # Upload SBOM artifacts
+    - name: Upload Python SBOM Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: python-sbom-artifacts-${{ github.run_number }}
+        path: |
+          python-sbom.spdx.json
+          dependencies-sbom.cyclonedx.json
+        retention-days: 90
+
+    # Container SBOM artifacts are automatically attached to the image by docker/build-push-action
+
+    # Publish Python SBOMs to GitHub Releases (for tagged releases)
+    # Note: Container SBOMs are automatically attached to the image by docker/build-push-action
+    - name: Publish Python SBOMs to Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          python-sbom.spdx.json
+          dependencies-sbom.cyclonedx.json
+        tag_name: ${{ github.ref_name }}
+        name: Release ${{ github.ref_name }} Python SBOMs
+
+  integration-test:
+    needs: build-and-sbom
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+
+    steps:
+    - name: Test Docker image structure
+      run: |
+        echo "Testing Docker image structure..."
+        docker run --rm ${{ env.IMAGE_NAME }}:latest ls -la /opt/opencti-connector/
+        docker run --rm ${{ env.IMAGE_NAME }}:latest ls -la /opt/opencti-connector/src/
+
+    - name: Test Python dependencies installation
+      run: |
+        echo "Testing Python dependencies..."
+        docker run --rm \
+          --entrypoint python3 \
+          ${{ env.IMAGE_NAME }}:latest \
+          -c "import pycti, requests, yaml, stix2, pydantic; print('Core dependencies imported successfully')"
+
+    - name: Test connector module imports
+      run: |
+        echo "Testing connector module imports..."
+        docker run --rm \
+          --entrypoint sh \
+          ${{ env.IMAGE_NAME }}:latest \
+          -c "cd /opt/opencti-connector && python3 -c 'import sys; sys.path.insert(0, \"./src\"); import config_loader; import connector; import epss_api_client; import epss_parser; import vulnerability_creator; import vulnerability_updater; print(\"All connector modules imported successfully\")'"
+
+    - name: Test main module import
+      run: |
+        echo "Testing main module import..."
+        docker run --rm \
+          --entrypoint sh \
+          ${{ env.IMAGE_NAME }}:latest \
+          -c "cd /opt/opencti-connector && python3 -c 'import sys; sys.path.insert(0, \"./src\"); from src.main import *; print(\"Main module imported successfully\")'"
+
+    - name: Test Python version and environment
+      run: |
+        echo "Testing Python version and environment..."
+        docker run --rm \
+          --entrypoint python3 \
+          ${{ env.IMAGE_NAME }}:latest \
+          -c "import sys; print(f'Python version: {sys.version}'); print('Container environment test successful')"
+
+    - name: Test required packages availability
+      run: |
+        echo "Testing all required packages are available..."
+        docker run --rm \
+          --entrypoint python3 \
+          ${{ env.IMAGE_NAME }}:latest \
+          -c "import pkg_resources; packages = ['pycti', 'requests', 'urllib3', 'pydantic', 'pydantic-settings', 'python-dateutil', 'tenacity', 'validators', 'stix2', 'PyYAML']; [print(f'{pkg}: {pkg_resources.get_distribution(pkg).version}') for pkg in packages]; print('All required packages are available')"
+
+  security-scan:
+    needs: build-and-sbom
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    # Scan for vulnerabilities using the built container image
+    - name: Run Grype vulnerability scan
+      id: grype-scan
+      uses: anchore/scan-action@v6
+      with:
+        image: ${{ env.IMAGE_NAME }}:latest
+        output-format: 'sarif'
+        output-file: 'grype-results.sarif'
+        fail-build: false  # Don't fail build on vulnerabilities, just report
+
+    # Upload security scan results to GitHub Security tab
+    - name: Upload Grype scan results
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: ${{ steps.grype-scan.outputs.sarif }}
+
+    # Generate security report summary
+    - name: Generate Security Report
+      run: |
+        echo "# Security Scan Report" > security-report.md
+        echo "" >> security-report.md
+        echo "**Scan Date:** $(date -u)" >> security-report.md
+        echo "**Commit:** ${{ github.sha }}" >> security-report.md
+        echo "**Branch:** ${{ github.ref_name }}" >> security-report.md
+        echo "**Container Image:** ${{ env.IMAGE_NAME }}:latest" >> security-report.md
+        echo "" >> security-report.md
+        
+        if [ -f "grype-results.sarif" ]; then
+          echo "## Vulnerability Scan Results" >> security-report.md
+          echo "" >> security-report.md
+          echo "✅ Vulnerability scan completed successfully." >> security-report.md
+          echo "" >> security-report.md
+          echo "### Scan Details:" >> security-report.md
+          echo "- **Tool:** Grype" >> security-report.md
+          echo "- **Target:** Container image \`${{ env.IMAGE_NAME }}:latest\`" >> security-report.md
+          echo "- **Format:** SARIF" >> security-report.md
+          echo "- **Results:** Uploaded to GitHub Security tab" >> security-report.md
+          echo "" >> security-report.md
+          echo "### SBOM Files Generated:" >> security-report.md
+          echo "- \`python-sbom.spdx.json\` - Python application SBOM (SPDX format)" >> security-report.md
+          echo "- \`dependencies-sbom.cyclonedx.json\` - Python dependencies SBOM (CycloneDX format)" >> security-report.md
+          echo "- Container image SBOM - Automatically generated and attached by Docker Buildx" >> security-report.md
+          echo "" >> security-report.md
+          echo "### Attestation:" >> security-report.md
+          echo "- Python SBOMs are signed and attested via GitHub Actions" >> security-report.md
+          echo "- Container SBOM and provenance attestations are handled natively by Docker Buildx" >> security-report.md
+        else
+          echo "## Security Scan Failed" >> security-report.md
+          echo "" >> security-report.md
+          echo "❌ Unable to generate security report." >> security-report.md
+        fi
+
+    - name: Upload Security Report
+      uses: actions/upload-artifact@v4
+      with:
+        name: security-report-${{ github.run_number }}
+        path: security-report.md
+        retention-days: 90

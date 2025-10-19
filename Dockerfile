@@ -82,3 +82,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD pgrep -f "python3 src/main.py" > /dev/null || exit 1
 
 CMD ["python3", "src/main.py"]
+

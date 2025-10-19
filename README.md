@@ -93,11 +93,20 @@ cd epss-api-import
 
 ### 2. Configure Environment
 
-Create a `.env` file with your OpenCTI configuration:
+Copy the example environment file and update with your OpenCTI configuration:
 
 ```bash
+# Copy the example environment file
+cp .env.example .env
+
+# Edit the configuration
+nano .env
+```
+
+Required configuration:
+```bash
 # Required: OpenCTI Configuration
-OPENCTI_URL=http://opencti_opencti_1:8080
+OPENCTI_URL=http://opencti:8080
 OPENCTI_TOKEN=your_opencti_token_here
 
 # Optional: Connector Configuration
@@ -107,10 +116,20 @@ CONNECTOR_LOG_LEVEL=info
 
 ### 3. Deploy with Docker
 
+**Option A: Using the deployment script (recommended)**
 ```bash
-# Build the connector
-docker-compose build
+# Deploy the connector
+./deploy.sh
 
+# Check status
+./deploy.sh status
+
+# View logs
+./deploy.sh logs
+```
+
+**Option B: Manual deployment**
+```bash
 # Start the connector
 docker-compose up -d
 ```
@@ -265,35 +284,64 @@ Matched 20,000 CVEs with EPSS scores
 No new EPSS data since last run
 ```
 
-## Deployment Scenarios
+## Production Deployment
 
-### Production Deployment
+### Environment Configuration
 
-For production environments:
+For production environments, use the following recommended settings:
 
 ```bash
 # Production .env configuration
-OPENCTI_URL=http://opencti_opencti_1:8080
+OPENCTI_URL=http://opencti:8080
 OPENCTI_TOKEN=your_production_token
 EPSS_UPDATE_INTERVAL=PT24H
 CONNECTOR_LOG_LEVEL=info
 EPSS_BATCH_SIZE=100
 CONNECTOR_CONFIDENCE_LEVEL=70
-TLP_LEVEL=TLP:CLEAR
+MARKING_TLP=TLP:CLEAR
+EPSS_CACHE_CLEANUP_DAYS=3
 ```
 
-### Development/Testing Deployment
+### Security Considerations
 
-For development and testing:
+1. **Token Security**: Store your OpenCTI token securely and never commit it to version control
+2. **Network Security**: Ensure the connector can reach both OpenCTI and FIRST.org APIs
+3. **Resource Limits**: The connector includes built-in resource limits to prevent host exhaustion
+4. **Logging**: Configure appropriate log levels for production monitoring
 
-```bash
-# Development .env configuration
-OPENCTI_URL=http://opencti_opencti_1:8080
-OPENCTI_TOKEN=your_dev_token
-EPSS_UPDATE_INTERVAL=PT1H
-CONNECTOR_LOG_LEVEL=debug
-EPSS_BATCH_SIZE=50
-```
+### Monitoring and Maintenance
+
+- Monitor connector logs for successful EPSS updates
+- Check OpenCTI for updated vulnerability scores
+- Monitor disk usage (connector uses tmpfs for cache)
+- Set up alerts for connector failures
+
+## CI/CD Pipeline
+
+This connector includes a comprehensive GitHub Actions workflow that provides:
+
+### Automated Build & Test
+- **Multi-platform builds** (linux/amd64, linux/arm64)
+- **Automated testing** of Docker image structure and Python dependencies
+- **Integration tests** to verify all connector modules load correctly
+- **Security scanning** with Grype vulnerability detection
+
+### Security & Compliance
+- **SBOM generation** for both Python application and dependencies
+- **Container attestation** with provenance and SBOM
+- **Vulnerability scanning** with results uploaded to GitHub Security tab
+- **Automated security reports** for each build
+
+### Release Management
+- **Automatic image publishing** to GitHub Container Registry
+- **Multi-tag support** (latest, version tags, branch tags)
+- **Release artifacts** including SBOM files for tagged releases
+
+The workflow runs on:
+- Push to `master` branch
+- Pull requests to `master` branch  
+- Tagged releases (v*)
+- Manual workflow dispatch
 
 ## Contributing
 

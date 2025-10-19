@@ -314,3 +314,4 @@ class EPSSAPIClient:
         except Exception as e:
             self.logger.error(f"EPSS API connection test failed: {e}")
             return False
+

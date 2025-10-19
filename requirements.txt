@@ -25,3 +25,4 @@ pandas>=2.0.0
 
 # HTTP client enhancements
 httpx>=0.24.0
+
