@@ -155,6 +155,44 @@ ENABLE_MEMORY_CLEANUP:
   required: false
   default: true
 
+# Import Mode Configuration
+EPSS_IMPORT_MODE:
+  type: string
+  description: "EPSS import mode: 'update-only' (default) or 'create-and-update'"
+  required: false
+  default: "update-only"
+  enum: ["update-only", "create-and-update"]
+
+EPSS_CREATE_VULNERABILITIES:
+  type: boolean
+  description: "Enable creation of new Vulnerability entities for CVEs not in OpenCTI (deprecated, use EPSS_IMPORT_MODE)"
+  required: false
+  default: false
+
+EPSS_CVE_FILTER_MIN_SCORE:
+  type: number
+  description: "Minimum EPSS score threshold for creating new vulnerabilities (0.0-1.0)"
+  required: false
+  default: 0.0
+  minimum: 0.0
+  maximum: 1.0
+
+EPSS_CVE_FILTER_MIN_PERCENTILE:
+  type: number
+  description: "Minimum EPSS percentile threshold for creating new vulnerabilities (0.0-1.0)"
+  required: false
+  default: 0.0
+  minimum: 0.0
+  maximum: 1.0
+
+EPSS_CREATE_BATCH_SIZE:
+  type: integer
+  description: "Batch size for creating new vulnerabilities"
+  required: false
+  default: 50
+  minimum: 10
+  maximum: 200
+
 # Enhanced Features Configuration
 EPSS_ENABLE_PRIORITY_UPDATES:
   type: boolean

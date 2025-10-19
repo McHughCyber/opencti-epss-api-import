@@ -146,6 +146,42 @@ class ConfigConnector:
             default=True
         )
 
+        # Import Mode Configuration
+        self.epss_import_mode = get_config_variable(
+            "EPSS_IMPORT_MODE",
+            ["epss_connector", "epss_import_mode"],
+            self.load,
+            default="update-only"
+        )
+        
+        self.epss_create_vulnerabilities = get_config_variable(
+            "EPSS_CREATE_VULNERABILITIES",
+            ["epss_connector", "epss_create_vulnerabilities"],
+            self.load,
+            default=False
+        )
+        
+        self.epss_cve_filter_min_score = get_config_variable(
+            "EPSS_CVE_FILTER_MIN_SCORE",
+            ["epss_connector", "epss_cve_filter_min_score"],
+            self.load,
+            default=0.0
+        )
+        
+        self.epss_cve_filter_min_percentile = get_config_variable(
+            "EPSS_CVE_FILTER_MIN_PERCENTILE",
+            ["epss_connector", "epss_cve_filter_min_percentile"],
+            self.load,
+            default=0.0
+        )
+        
+        self.epss_create_batch_size = get_config_variable(
+            "EPSS_CREATE_BATCH_SIZE",
+            ["epss_connector", "epss_create_batch_size"],
+            self.load,
+            default=50
+        )
+
         # Enhanced Features Configuration
         self.epss_enable_priority_updates = get_config_variable(
             "EPSS_ENABLE_PRIORITY_UPDATES",

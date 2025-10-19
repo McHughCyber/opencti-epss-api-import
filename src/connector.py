@@ -14,6 +14,7 @@ from config_loader import ConfigConnector
 from epss_api_client import EPSSAPIClient
 from epss_parser import EPSSParser
 from vulnerability_updater import VulnerabilityUpdater
+from vulnerability_creator import VulnerabilityCreator
 
 
 class EPSSAPIConnector:
@@ -39,6 +40,9 @@ class EPSSAPIConnector:
         self.epss_client = EPSSAPIClient(config, self.helper.connector_logger)
         self.epss_parser = EPSSParser(self.helper.connector_logger)
         self.vulnerability_updater = VulnerabilityUpdater(
+            helper, config, self.helper.connector_logger
+        )
+        self.vulnerability_creator = VulnerabilityCreator(
             helper, config, self.helper.connector_logger
         )
 
@@ -199,6 +203,43 @@ class EPSSAPIConnector:
             self.helper.connector_logger.error(f"Error collecting EPSS data: {e}")
             return None
 
+    def _create_and_update_vulnerabilities(self, epss_data: Dict[str, Dict[str, float]]) -> bool:
+        """
+        Create new vulnerabilities and update existing ones with EPSS data
+        
+        Args:
+            epss_data: Dictionary mapping CVE IDs to EPSS data
+            
+        Returns:
+            True if operation successful, False otherwise
+        """
+        try:
+            self.helper.connector_logger.info("Starting create-and-update mode...")
+            
+            # First, create new vulnerabilities for CVEs not in OpenCTI
+            self.helper.connector_logger.info("Phase 1: Creating new vulnerabilities...")
+            creation_stats = self.vulnerability_creator.create_all_new_vulnerabilities(epss_data)
+            
+            if creation_stats['created_vulnerabilities'] > 0:
+                self.helper.connector_logger.info(f"Created {creation_stats['created_vulnerabilities']:,} new vulnerabilities")
+            else:
+                self.helper.connector_logger.info("No new vulnerabilities created")
+            
+            # Then, update all vulnerabilities (including newly created ones)
+            self.helper.connector_logger.info("Phase 2: Updating all vulnerabilities...")
+            update_success = self._update_vulnerabilities(epss_data)
+            
+            if update_success:
+                self.helper.connector_logger.info("Create-and-update mode completed successfully")
+                return True
+            else:
+                self.helper.connector_logger.error("Update phase failed in create-and-update mode")
+                return False
+                
+        except Exception as e:
+            self.helper.connector_logger.error(f"Error in create-and-update mode: {e}")
+            return False
+
     def _update_vulnerabilities(self, epss_data: Dict[str, Dict[str, float]]) -> bool:
         """
         Update vulnerabilities with EPSS data using enhanced features
@@ -282,14 +323,25 @@ class EPSSAPIConnector:
                 self._update_run_status('error', 'Failed to collect EPSS data')
                 return []
             
-            # Update vulnerabilities
-            if self._update_vulnerabilities(epss_data):
+            # Determine which mode to use
+            import_mode = getattr(self.config, 'epss_import_mode', 'update-only')
+            create_vulnerabilities = getattr(self.config, 'epss_create_vulnerabilities', False)
+            
+            # Use create-and-update mode if configured
+            if import_mode == 'create-and-update' or create_vulnerabilities:
+                self.helper.connector_logger.info(f"Using create-and-update mode (import_mode: {import_mode})")
+                success = self._create_and_update_vulnerabilities(epss_data)
+            else:
+                self.helper.connector_logger.info(f"Using update-only mode (import_mode: {import_mode})")
+                success = self._update_vulnerabilities(epss_data)
+            
+            if success:
                 # Update successful run timestamp
                 self._update_last_successful_run(datetime.now(timezone.utc))
                 self._update_run_status('success')
-                self.helper.connector_logger.info("EPSS update completed successfully")
+                self.helper.connector_logger.info("EPSS operation completed successfully")
             else:
-                self._update_run_status('error', 'Failed to update vulnerabilities')
+                self._update_run_status('error', 'Failed to process vulnerabilities')
             
             return []
             
@@ -331,6 +383,15 @@ class EPSSAPIConnector:
                                             f"Update interval: {self.config.epss_update_interval}, "
                                             f"Batch size: {self.config.epss_batch_size}, "
                                             f"Cache dir: {self.config.epss_cache_dir}")
+            
+            # Log import mode
+            import_mode = getattr(self.config, 'epss_import_mode', 'update-only')
+            self.helper.connector_logger.info(f"Import mode: {import_mode}")
+            
+            if import_mode == 'create-and-update':
+                self.helper.connector_logger.info(f"Creation filters: min_score={self.config.epss_cve_filter_min_score}, "
+                                                f"min_percentile={self.config.epss_cve_filter_min_percentile}, "
+                                                f"batch_size={self.config.epss_create_batch_size}")
             
             # Log enhanced features
             if self.config.epss_enable_priority_updates:
