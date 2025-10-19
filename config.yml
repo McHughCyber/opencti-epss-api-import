@@ -155,6 +155,59 @@ ENABLE_MEMORY_CLEANUP:
   required: false
   default: true
 
+# Enhanced Features Configuration
+EPSS_ENABLE_PRIORITY_UPDATES:
+  type: boolean
+  description: "Enable priority updates for high CVSS score vulnerabilities"
+  required: false
+  default: true
+
+EPSS_MIN_CVSS_SCORE_FOR_PRIORITY:
+  type: number
+  description: "Minimum CVSS score for priority updates"
+  required: false
+  default: 4.0
+  minimum: 0.0
+  maximum: 10.0
+
+EPSS_ENABLE_INCREMENTAL_UPDATES:
+  type: boolean
+  description: "Enable incremental updates (only update changed vulnerabilities)"
+  required: false
+  default: false
+
+EPSS_ENABLE_PERFORMANCE_MONITORING:
+  type: boolean
+  description: "Enable detailed performance monitoring and metrics"
+  required: false
+  default: true
+
+EPSS_ENABLE_DATA_VALIDATION:
+  type: boolean
+  description: "Enable comprehensive data validation"
+  required: false
+  default: true
+
+EPSS_USE_OPTIMIZED_QUERIES:
+  type: boolean
+  description: "Use optimized GraphQL queries for better performance"
+  required: false
+  default: true
+
+EPSS_QUERY_BATCH_SIZE:
+  type: integer
+  description: "Batch size for GraphQL queries"
+  required: false
+  default: 1000
+  minimum: 100
+  maximum: 5000
+
+EPSS_ENABLE_QUERY_CACHING:
+  type: boolean
+  description: "Enable query result caching"
+  required: false
+  default: false
+
 # Debugging configuration
 DEBUG:
   type: boolean

@@ -3,15 +3,15 @@ version: '3.8'
 services:
   epss-api-connector:
     # Use published image from GHCR
-    image: ghcr.io/mchughcyber/opencti-epss-api-connector:main
+    # image: ghcr.io/mchughcyber/opencti-epss-api-import:main
     
-    # Uncomment for local development builds
-    # build:
-    #   context: .
-    #   dockerfile: Dockerfile
+    # Local development build
+    build:
+      context: .
+      dockerfile: Dockerfile
     
     container_name: opencti-epss-api-connector
-    pull_policy: always  # Always pull latest image
+    # pull_policy: always  # Not needed for local builds
     restart: unless-stopped
     # Resource limits to prevent host exhaustion
     deploy:
@@ -26,8 +26,8 @@ services:
       # =============================================================================
       # REQUIRED: OpenCTI Platform Configuration
       # =============================================================================
-      - OPENCTI_URL=${OPENCTI_URL:-http://opencti_opencti_1:8080}
-      - OPENCTI_TOKEN=${OPENCTI_TOKEN}
+      - OPENCTI_URL=${OPENCTI_URL:-http://opencti:8080}
+      - OPENCTI_TOKEN=${OPENCTI_TOKEN:-ef606db8-014a-466b-8cae-bf7b7c273399}
       - CONNECTOR_ID=a1b2c3d4-e5f6-7890-abcd-ef1234567890
       - CONNECTOR_NAME=EPSS API Import
       - CONNECTOR_SCOPE=vulnerability
@@ -82,8 +82,8 @@ services:
     user: "1000:1000"  # Run as non-root user
     networks:
       - opencti_default
-    # depends_on:
-      # - opencti_opencti_1  # External dependency
+    depends_on:
+      - opencti  # Local OpenCTI dependency
     healthcheck:
       test: ["CMD", "pgrep", "-f", "python3 main.py"]
       interval: 30s
@@ -100,3 +100,4 @@ volumes:
 networks:
   opencti_default:
     external: true
+    name: opencti_default

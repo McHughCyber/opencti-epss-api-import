@@ -127,9 +127,34 @@ class EPSSParser:
                 file_handle = open(csv_path, 'r', encoding='utf-8')
             
             with file_handle as f:
+                # Skip comment lines (lines starting with #)
+                lines = f.readlines()
+                f.seek(0)
+                
+                # Find the actual CSV header line
+                header_line = None
+                for i, line in enumerate(lines):
+                    if line.strip().startswith('#'):
+                        continue  # Skip comment lines
+                    if 'cve' in line.lower() and 'epss' in line.lower():
+                        header_line = i
+                        break
+                
+                if header_line is None:
+                    self.logger.error("Could not find CSV header in EPSS file")
+                    return epss_data, total_parsed, errors
+                
+                # Skip to the header line
+                for _ in range(header_line):
+                    f.readline()
+                
                 # Detect CSV format
                 sample = f.read(1024)
                 f.seek(0)
+                
+                # Skip to header line again
+                for _ in range(header_line):
+                    f.readline()
                 
                 # Check for header
                 has_header = 'cve' in sample.lower()
@@ -284,6 +309,7 @@ class EPSSParser:
             'epss_min': min(epss_scores),
             'epss_max': max(epss_scores),
             'epss_avg': sum(epss_scores) / len(epss_scores),
+            'avg_epss_score': sum(epss_scores) / len(epss_scores),  # Alias for compatibility
             'percentile_min': min(percentiles),
             'percentile_max': max(percentiles),
             'percentile_avg': sum(percentiles) / len(percentiles)

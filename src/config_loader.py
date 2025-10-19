@@ -146,6 +146,63 @@ class ConfigConnector:
             default=True
         )
 
+        # Enhanced Features Configuration
+        self.epss_enable_priority_updates = get_config_variable(
+            "EPSS_ENABLE_PRIORITY_UPDATES",
+            ["epss_connector", "epss_enable_priority_updates"],
+            self.load,
+            default=True
+        )
+
+        self.epss_min_cvss_score_for_priority = get_config_variable(
+            "EPSS_MIN_CVSS_SCORE_FOR_PRIORITY",
+            ["epss_connector", "epss_min_cvss_score_for_priority"],
+            self.load,
+            default=4.0
+        )
+
+        self.epss_enable_incremental_updates = get_config_variable(
+            "EPSS_ENABLE_INCREMENTAL_UPDATES",
+            ["epss_connector", "epss_enable_incremental_updates"],
+            self.load,
+            default=False
+        )
+
+        self.epss_enable_performance_monitoring = get_config_variable(
+            "EPSS_ENABLE_PERFORMANCE_MONITORING",
+            ["epss_connector", "epss_enable_performance_monitoring"],
+            self.load,
+            default=True
+        )
+
+        self.epss_enable_data_validation = get_config_variable(
+            "EPSS_ENABLE_DATA_VALIDATION",
+            ["epss_connector", "epss_enable_data_validation"],
+            self.load,
+            default=True
+        )
+
+        self.epss_use_optimized_queries = get_config_variable(
+            "EPSS_USE_OPTIMIZED_QUERIES",
+            ["epss_connector", "epss_use_optimized_queries"],
+            self.load,
+            default=True
+        )
+
+        self.epss_query_batch_size = get_config_variable(
+            "EPSS_QUERY_BATCH_SIZE",
+            ["epss_connector", "epss_query_batch_size"],
+            self.load,
+            default=1000
+        )
+
+        self.epss_enable_query_caching = get_config_variable(
+            "EPSS_ENABLE_QUERY_CACHING",
+            ["epss_connector", "epss_enable_query_caching"],
+            self.load,
+            default=False
+        )
+
         # Debugging configurations
         self.debug = get_config_variable(
             "DEBUG",
