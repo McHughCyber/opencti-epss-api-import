@@ -1,7 +1,7 @@
 # OpenCTI EPSS API Connector Requirements
 
 # Core OpenCTI dependencies
-pycti==6.8.6
+pycti==6.9.7
 
 # Common connector dependencies
 requests>=2.31.0
